@@ -1,0 +1,42 @@
+const API_BASE = 'https://poetrydb.org';
+
+async function searchPoem() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query) {
+        alert('Please enter a poem title or author');
+        return;
+    }
+
+    try {
+        let response = await fetch(`${API_BASE}/title/${encodeURIComponent(query)}`);
+        let data = await response.json();
+
+        if (data.status === 404) {
+            response = await fetch(`${API_BASE}/author/${encodeURIComponent(query)}`);
+            data = await response.json();
+        }
+
+        if (data.status === 404) {
+            alert('No poems found');
+            return;
+        }
+
+        const poems = Array.isArray(data) ? data : [data];
+        displayPoem(poems[0]);
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+}
+
+function displayPoem(poem) {
+    const poemText = Array.isArray(poem.lines) ? poem.lines.join('\n') : poem.lines;
+    document.getElementById('poemContainer').innerHTML = `
+        <h2>${poem.title}</h2>
+        <p><strong>by ${poem.author}</strong></p>
+        <pre>${poemText}</pre>
+    `;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('searchBtn').addEventListener('click', searchPoem);
+});
