@@ -1,42 +1,257 @@
-const API_BASE = 'https://poetrydb.org';
-
-async function searchPoem() {
-    const query = document.getElementById('searchInput').value.trim();
-    if (!query) {
-        alert('Please enter a poem title or author');
-        return;
-    }
-
-    try {
-        let response = await fetch(`${API_BASE}/title/${encodeURIComponent(query)}`);
-        let data = await response.json();
-
-        if (data.status === 404) {
-            response = await fetch(`${API_BASE}/author/${encodeURIComponent(query)}`);
-            data = await response.json();
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poetry Reader</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
-
-        if (data.status === 404) {
-            alert('No poems found');
-            return;
+        
+        body {
+            font-family: 'Georgia', serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            padding: 20px;
+            min-height: 100vh;
         }
-
-        const poems = Array.isArray(data) ? data : [data];
-        displayPoem(poems[0]);
-    } catch (error) {
-        alert('Error: ' + error.message);
-    }
-}
-
-function displayPoem(poem) {
-    const poemText = Array.isArray(poem.lines) ? poem.lines.join('\n') : poem.lines;
-    document.getElementById('poemContainer').innerHTML = `
-        <h2>${poem.title}</h2>
-        <p><strong>by ${poem.author}</strong></p>
-        <pre>${poemText}</pre>
-    `;
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('searchBtn').addEventListener('click', searchPoem);
-});
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #ffd700;
+            font-size: 2.5em;
+        }
+        
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ffd700;
+            background: #0f3460;
+            color: #e0e0e0;
+            font-size: 1em;
+            border-radius: 5px;
+        }
+        
+        button {
+            padding: 12px 25px;
+            background: #ffd700;
+            color: #1a1a2e;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1em;
+        }
+        
+        button:hover {
+            background: #ffed4e;
+        }
+        
+        .poem-container {
+            background: rgba(15, 52, 96, 0.8);
+            padding: 30px;
+            border-radius: 10px;
+            border: 2px solid #ffd700;
+            margin-top: 20px;
+        }
+        
+        .poem-title {
+            color: #ffd700;
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .poem-author {
+            color: #b0b0b0;
+            font-style: italic;
+            margin-bottom: 20px;
+        }
+        
+        .poem-text {
+            line-height: 1.8;
+            white-space: pre-wrap;
+            margin: 20px 0;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #ffd700;
+        }
+        
+        .tab-button {
+            padding: 10px 20px;
+            background: transparent;
+            color: #e0e0e0;
+            border: none;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            font-size: 1em;
+        }
+        
+        .tab-button.active {
+            border-bottom-color: #ffd700;
+            color: #ffd700;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #ffd700;
+            font-size: 1.2em;
+        }
+        
+        .error {
+            color: #ff6b6b;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎭 Poetry Reader</h1>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Search by poem title or author...">
+            <button onclick="searchPoem()">Search</button>
+            <button onclick="getRandomPoem()">Random</button>
+        </div>
+        
+        <div id="poemContainer"></div>
+    </div>
+    
+    <script>
+        const API_BASE = 'https://poetrydb.org';
+        
+        async function searchPoem() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) {
+                alert('Please enter a poem title or author');
+                return;
+            }
+            
+            showLoading();
+            try {
+                let response = await fetch(`${API_BASE}/title/${encodeURIComponent(query)}`);
+                let data = await response.json();
+                
+                if (data.status === 404) {
+                    response = await fetch(`${API_BASE}/author/${encodeURIComponent(query)}`);
+                    data = await response.json();
+                }
+                
+                if (data.status === 404 || !data) {
+                    showError('No poems found. Try another search.');
+                    return;
+                }
+                
+                const poems = Array.isArray(data) ? data : [data];
+                displayPoem(poems[0]);
+            } catch (error) {
+                showError('Error: ' + error.message);
+            }
+        }
+        
+        async function getRandomPoem() {
+            showLoading();
+            try {
+                const response = await fetch(`${API_BASE}/random`);
+                const data = await response.json();
+                displayPoem(data[0]);
+            } catch (error) {
+                showError('Error fetching poem: ' + error.message);
+            }
+        }
+        
+        function displayPoem(poem) {
+            if (!poem || !poem.title || !poem.author) {
+                showError('Invalid poem data');
+                return;
+            }
+            
+            const poemText = Array.isArray(poem.lines) ? poem.lines.join('\n') : poem.lines;
+            const lineCount = Array.isArray(poem.lines) ? poem.lines.length : 1;
+            
+            const html = `
+                <div class="poem-container">
+                    <h2 class="poem-title">${poem.title}</h2>
+                    <p class="poem-author">by ${poem.author}</p>
+                    
+                    <div class="tabs">
+                        <button class="tab-button active" onclick="switchTab(0)">The Poem</button>
+                        <button class="tab-button" onclick="switchTab(1)">Analysis</button>
+                        <button class="tab-button" onclick="switchTab(2)">Reading Guide</button>
+                    </div>
+                    
+                    <div class="tab-content active">
+                        <div class="poem-text">${poemText}</div>
+                    </div>
+                    
+                    <div class="tab-content">
+                        <p><strong>Author:</strong> ${poem.author}</p>
+                        <p><strong>Lines:</strong> ${lineCount}</p>
+                        <p><strong>About:</strong> This poem explores universal themes of human experience. Each line carries weight and meaning, inviting readers to reflect on the author's insights.</p>
+                    </div>
+                    
+                    <div class="tab-content">
+                        <p><strong>How to Read This Poem:</strong></p>
+                        <p>This piece has ${lineCount} lines. Read it slowly, paying attention to punctuation. Let your voice rise and fall naturally with the rhythm. Pause at commas and periods. Take your time with each word.</p>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('poemContainer').innerHTML = html;
+        }
+        
+        function switchTab(index) {
+            const buttons = document.querySelectorAll('.tab-button');
+            const contents = document.querySelectorAll('.tab-content');
+            
+            buttons.forEach(btn => btn.classList.remove('active'));
+            contents.forEach(content => content.classList.remove('active'));
+            
+            buttons[index].classList.add('active');
+            contents[index].classList.add('active');
+        }
+        
+        function showLoading() {
+            document.getElementById('poemContainer').innerHTML = '<div class="loading">Searching...</div>';
+        }
+        
+        function showError(message) {
+            document.getElementById('poemContainer').innerHTML = `<div class="error">${message}</div>`;
+        }
+        
+        // Allow Enter key to search
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') searchPoem();
+            });
+        });
+    </script>
+</body>
+</html>
